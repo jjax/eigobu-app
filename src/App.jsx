@@ -208,7 +208,7 @@ function AccessCounter({ count }) {
   );
 }
 
-function TimerDisplay({ timeLeft, totalTime, isRunning, color }) {
+function TimerDisplay({ timeLeft, totalTime, isRunning, color, shareMode }) {
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const pct = totalTime > 0 ? Math.round((timeLeft / totalTime) * 100) : 100;
@@ -219,17 +219,17 @@ function TimerDisplay({ timeLeft, totalTime, isRunning, color }) {
   return (
     <div style={{textAlign:"center"}}>
       <div style={{
-        fontSize:"36px",
+        fontSize: shareMode ? "72px" : "36px",
         fontFamily:"'Courier New',monospace",
         fontWeight:"bold",
         color: urgent ? "#FF0000" : color,
         textShadow: urgent ? "0 0 10px #FF0000" : `0 0 8px ${color}`,
-        letterSpacing:"4px",
+        letterSpacing: shareMode ? "8px" : "4px",
         ...blinkStyle,
       }}>
         {minutes}:{seconds.toString().padStart(2,"0")}
       </div>
-      <div style={{margin:"6px auto",width:"80%",height:"10px",border:"1px solid #555",background:"#111"}}>
+      <div style={{margin:"6px auto",width:"80%",height: shareMode ? "20px" : "10px",border:"1px solid #555",background:"#111"}}>
         <div style={{
           width:`${barWidth}%`,
           height:"100%",
@@ -239,7 +239,7 @@ function TimerDisplay({ timeLeft, totalTime, isRunning, color }) {
           transition:"width 1s linear",
         }} />
       </div>
-      <div style={{fontSize:"10px",color:"#999",fontFamily:"'MS PGothic','ＭＳ Ｐゴシック',Osaka,sans-serif"}}>
+      <div style={{fontSize: shareMode ? "18px" : "10px",color:"#999",fontFamily:"'MS PGothic','ＭＳ Ｐゴシック',Osaka,sans-serif"}}>
         ﾉｺﾘ {pct}% {urgent && "⚠️ﾓｳｽｸﾞ終了!!"}
       </div>
     </div>
@@ -285,6 +285,7 @@ export default function App() {
   const [topicCount, setTopicCount] = useState(0);
   const [totalTopics, setTotalTopics] = useState(0);
   const [isFlipping, setIsFlipping] = useState(false);
+  const [shareMode, setShareMode] = useState(false);
   const timerRef = useRef(null);
   const audioRef = useRef(null);
 
@@ -345,7 +346,7 @@ export default function App() {
 
   const goHome = () => {
     setIsRunning(false); clearInterval(timerRef.current);
-    setScreen("home"); setCurrentTopic(null); setTopicCount(0);
+    setScreen("home"); setCurrentTopic(null); setTopicCount(0); setShareMode(false);
   };
 
   const baseStyle = {
@@ -515,8 +516,12 @@ export default function App() {
   const lv = LEVELS[level];
   const catData = CATEGORIES.find(c => c.id === category);
 
+  const sessionBaseStyle = shareMode
+    ? { ...baseStyle, maxWidth: "100%", padding: "0 24px", fontSize: "16px" }
+    : baseStyle;
+
   return (
-    <div style={baseStyle}>
+    <div style={sessionBaseStyle}>
       <style>{`
         @keyframes marqueeScroll { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
         @keyframes galaSpin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
@@ -528,43 +533,61 @@ export default function App() {
           100% { transform:scaleX(1); opacity:1; }
         }
       `}</style>
-      <GalaStars />
+      {!shareMode && <GalaStars />}
 
       {/* Session Header */}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 0",position:"relative",zIndex:1}}>
-        <span onClick={goHome} style={{color:"#00FFFF",cursor:"pointer",fontSize:"11px",textDecoration:"underline"}}>
+        <span onClick={goHome} style={{color:"#00FFFF",cursor:"pointer",fontSize: shareMode ? "16px" : "11px",textDecoration:"underline"}}>
           ←ﾄｯﾌﾟに戻る
         </span>
-        <span style={{fontSize:"10px",color:"#999"}}>
+        <span style={{fontSize: shareMode ? "14px" : "10px",color:"#999"}}>
           {catData?.emoji} {catData?.label} │ ﾄﾋﾟｯｸ #{topicCount}
+        </span>
+        <span
+          onClick={() => setShareMode(m => !m)}
+          style={{
+            cursor:"pointer",
+            fontSize: shareMode ? "14px" : "11px",
+            color: shareMode ? "#FFD700" : "#555",
+            border: `1px solid ${shareMode ? "#FFD700" : "#444"}`,
+            padding:"2px 8px",
+            fontFamily:"'MS PGothic','ＭＳ Ｐゴシック',Osaka,sans-serif",
+            userSelect:"none",
+          }}
+        >
+          {shareMode ? "📺 共有中" : "📺"}
         </span>
       </div>
 
-      <div style={{textAlign:"center",position:"relative",zIndex:1}}>
-        <div style={{fontSize:"10px",color:lv.color}}>
-          ━━━ {lv.emoji} {lv.label} ━━━
+      {!shareMode && (
+        <div style={{textAlign:"center",position:"relative",zIndex:1}}>
+          <div style={{fontSize:"10px",color:lv.color}}>
+            ━━━ {lv.emoji} {lv.label} ━━━
+          </div>
         </div>
-      </div>
+      )}
 
-      <Marquee color="#FF69B4">
-        ♪ 英語で話そう!! ♪ Don't be afraid of making mistakes!! ♪ ﾐｽしても大丈夫!! ♪ Let's enjoy English conversation!! ♪
-      </Marquee>
+      {!shareMode && (
+        <Marquee color="#FF69B4">
+          ♪ 英語で話そう!! ♪ Don't be afraid of making mistakes!! ♪ ﾐｽしても大丈夫!! ♪ Let's enjoy English conversation!! ♪
+        </Marquee>
+      )}
 
       {/* Timer */}
-      <GalaBox borderColor={lv.color} title={`⏰ ﾀｲﾏｰ ⏰`} titleColor={lv.color}>
-        <TimerDisplay timeLeft={timeLeft} totalTime={lv.time} isRunning={isRunning} color={lv.color} />
+      <GalaBox borderColor={lv.color} title={shareMode ? null : `⏰ ﾀｲﾏｰ ⏰`} titleColor={lv.color}>
+        <TimerDisplay timeLeft={timeLeft} totalTime={lv.time} isRunning={isRunning} color={lv.color} shareMode={shareMode} />
       </GalaBox>
 
       {/* Topic Card */}
       {currentTopic && (
         <div style={{animation: isFlipping ? "cardFlipGala 0.4s ease" : "none"}}>
-          <GalaBox borderColor="#FFD700" title={`★ 本日のﾄﾋﾟｯｸ ★`}>
+          <GalaBox borderColor="#FFD700" title={shareMode ? null : `★ 本日のﾄﾋﾟｯｸ ★`}>
             <div style={{
-              fontSize:"16px",
+              fontSize: shareMode ? "32px" : "16px",
               fontWeight:"bold",
               color:"#FFD700",
               textAlign:"center",
-              padding:"8px 4px",
+              padding: shareMode ? "16px 8px" : "8px 4px",
               lineHeight:"1.5",
               textShadow:"0 0 8px rgba(255,215,0,0.4)",
             }}>
@@ -572,14 +595,14 @@ export default function App() {
             </div>
           </GalaBox>
 
-          <GalaBox borderColor="#00FFFF" title="💡 使えるﾌﾚｰｽﾞ集">
-            <div style={{display:"flex",flexDirection:"column",gap:"3px"}}>
+          <GalaBox borderColor="#00FFFF" title={shareMode ? null : "💡 使えるﾌﾚｰｽﾞ集"}>
+            <div style={{display:"flex",flexDirection:"column",gap: shareMode ? "8px" : "3px"}}>
               {currentTopic.phrases.map((phrase, i) => (
                 <div key={i} style={{
-                  padding:"4px 8px",
+                  padding: shareMode ? "10px 16px" : "4px 8px",
                   background:"rgba(0,255,255,0.05)",
                   border:"1px solid #1a3a3a",
-                  fontSize:"12px",
+                  fontSize: shareMode ? "20px" : "12px",
                   color:"#7FFFD4",
                 }}>
                   ☞ {phrase}
@@ -589,13 +612,13 @@ export default function App() {
           </GalaBox>
 
           {currentTopic.followUp && (
-            <GalaBox borderColor="#FF69B4" title="🔄 ﾌｫﾛｰｱｯﾌﾟ質問">
+            <GalaBox borderColor="#FF69B4" title={shareMode ? null : "🔄 ﾌｫﾛｰｱｯﾌﾟ質問"}>
               <div style={{
-                fontSize:"13px",
+                fontSize: shareMode ? "22px" : "13px",
                 color:"#FF69B4",
                 textAlign:"center",
                 fontStyle:"italic",
-                padding:"4px",
+                padding: shareMode ? "12px 8px" : "4px",
               }}>
                 "{currentTopic.followUp}"
               </div>
@@ -604,11 +627,11 @@ export default function App() {
         </div>
       )}
 
-      <Divider char="★" color="#FFD700" />
+      {!shareMode && <Divider char="★" color="#FFD700" />}
 
       {/* Controls */}
-      <div style={{display:"flex",gap:"8px",justifyContent:"center",padding:"4px 0",position:"relative",zIndex:1}}>
-        <GalaButton onClick={toggleTimer} color="#00FFFF">
+      <div style={{display:"flex",gap:"8px",justifyContent:"center",padding: shareMode ? "16px 0" : "4px 0",position:"relative",zIndex:1}}>
+        <GalaButton onClick={toggleTimer} color="#00FFFF" big={shareMode}>
           {timeLeft === 0 ? "🔄ﾘｽﾀｰﾄ" : isRunning ? "⏸一時停止" : "▶再開"}
         </GalaButton>
         <GalaButton onClick={nextTopic} color="#FF69B4" big>
@@ -616,15 +639,17 @@ export default function App() {
         </GalaButton>
       </div>
 
-      <Divider char="♡" color="#FF1493" />
-
-      {/* Session Footer */}
-      <div style={{textAlign:"center",padding:"8px 0 20px",position:"relative",zIndex:1}}>
-        <div style={{fontSize:"9px",color:"#555"}}>
-          ☆英語部☆ ｾｯｼｮﾝ中… ♪ﾌｧｲﾄ♪
-        </div>
-        <AccessCounter count={totalTopics} />
-      </div>
+      {!shareMode && (
+        <>
+          <Divider char="♡" color="#FF1493" />
+          <div style={{textAlign:"center",padding:"8px 0 20px",position:"relative",zIndex:1}}>
+            <div style={{fontSize:"9px",color:"#555"}}>
+              ☆英語部☆ ｾｯｼｮﾝ中… ♪ﾌｧｲﾄ♪
+            </div>
+            <AccessCounter count={totalTopics} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
